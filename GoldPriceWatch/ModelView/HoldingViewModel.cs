@@ -82,7 +82,8 @@ namespace GoldPriceWatch.ModelView
             _config = App.Current.Services.GetRequiredService<GoldInvestmentConfig>();
             _history = App.Current.Services.GetRequiredService<HistoryStore>();
             _db = App.Current.Services.GetRequiredService<PriceHistoryDatabase>();
-            Orders = new ObservableCollection<OrderRecord>(_store.Orders.OrderBy(o => o.Time));
+            // 按持久化顺序载入，保证手动排序（上移/下移）在重启后仍然保留
+            Orders = new ObservableCollection<OrderRecord>(_store.Orders);
             ChartPoints = new ObservableCollection<PricePoint>();
             HistoryRecords = new ObservableCollection<HistoryRecord>(
                 _history.Records.OrderByDescending(r => r.CreatedAt));
@@ -153,11 +154,32 @@ namespace GoldPriceWatch.ModelView
             _store.NotifyOrdersChanged();
         }
 
-        [RelayCommand]
-        private void DeleteOrder(OrderRecord? order)
+        /// <summary>删除一条交易记录（二次确认由调用方决定）。</summary>
+        public void DeleteOrder(OrderRecord? order)
         {
             if (order is null) return;
             Orders.Remove(order);
+            Persist();
+            Recalculate();
+            _store.NotifyOrdersChanged();
+        }
+
+        /// <summary>把一条交易记录上移一位（顺序影响持仓成本计算）。</summary>
+        [RelayCommand]
+        private void MoveOrderUp(OrderRecord? order) => MoveOrder(order, -1);
+
+        /// <summary>把一条交易记录下移一位。</summary>
+        [RelayCommand]
+        private void MoveOrderDown(OrderRecord? order) => MoveOrder(order, 1);
+
+        private void MoveOrder(OrderRecord? order, int offset)
+        {
+            if (order is null) return;
+            var index = Orders.IndexOf(order);
+            var target = index + offset;
+            if (index < 0 || target < 0 || target >= Orders.Count) return;
+
+            Orders.Move(index, target);
             Persist();
             Recalculate();
             _store.NotifyOrdersChanged();

@@ -43,6 +43,14 @@ namespace GoldPriceWatch.Model
         private double? _mainWindowTop;
         private double _floatingOpacity = 1.0;
         private int _refreshIntervalSeconds = 10;
+        private double _holdingWindowWidth;
+        private double _holdingWindowHeight;
+        private double? _holdingWindowLeft;
+        private double? _holdingWindowTop;
+        private int _holdingWindowState;
+        private double _holdingLeftPanelWidth = 600;
+        private bool _holdingRightPanelCollapsed;
+        private double _holdingRightPanelWidth;
 
         /// <summary>
         /// 无参构造函数，用于JSON反序列化。
@@ -394,6 +402,126 @@ namespace GoldPriceWatch.Model
             }
         }
 
+        /// <summary>持仓监控窗体宽度。</summary>
+        [JsonPropertyName("holdingWindowWidth")]
+        public double HoldingWindowWidth
+        {
+            get => _holdingWindowWidth;
+            set
+            {
+                if (Math.Abs(_holdingWindowWidth - value) > 0.1)
+                {
+                    _holdingWindowWidth = value;
+                    if (!_isLoading) SaveToFile();
+                }
+            }
+        }
+
+        /// <summary>持仓监控窗体高度。</summary>
+        [JsonPropertyName("holdingWindowHeight")]
+        public double HoldingWindowHeight
+        {
+            get => _holdingWindowHeight;
+            set
+            {
+                if (Math.Abs(_holdingWindowHeight - value) > 0.1)
+                {
+                    _holdingWindowHeight = value;
+                    if (!_isLoading) SaveToFile();
+                }
+            }
+        }
+
+        /// <summary>持仓监控窗体左上角 X。</summary>
+        [JsonPropertyName("holdingWindowLeft")]
+        public double? HoldingWindowLeft
+        {
+            get => _holdingWindowLeft;
+            set
+            {
+                if (_holdingWindowLeft != value)
+                {
+                    _holdingWindowLeft = value;
+                    if (!_isLoading) SaveToFile();
+                }
+            }
+        }
+
+        /// <summary>持仓监控窗体左上角 Y。</summary>
+        [JsonPropertyName("holdingWindowTop")]
+        public double? HoldingWindowTop
+        {
+            get => _holdingWindowTop;
+            set
+            {
+                if (_holdingWindowTop != value)
+                {
+                    _holdingWindowTop = value;
+                    if (!_isLoading) SaveToFile();
+                }
+            }
+        }
+
+        /// <summary>持仓监控窗体 WindowState（0=Normal, 1=Minimized, 2=Maximized）。</summary>
+        [JsonPropertyName("holdingWindowState")]
+        public int HoldingWindowState
+        {
+            get => _holdingWindowState;
+            set
+            {
+                if (_holdingWindowState != value)
+                {
+                    _holdingWindowState = value;
+                    if (!_isLoading) SaveToFile();
+                }
+            }
+        }
+
+        /// <summary>持仓监控窗体展开状态下的左面板宽度；默认 600 与 XAML LeftColumn 一致。</summary>
+        [JsonPropertyName("holdingLeftPanelWidth")]
+        public double HoldingLeftPanelWidth
+        {
+            get => _holdingLeftPanelWidth;
+            set
+            {
+                if (Math.Abs(_holdingLeftPanelWidth - value) > 0.1)
+                {
+                    _holdingLeftPanelWidth = Math.Max(460, value);
+                    if (!_isLoading) SaveToFile();
+                }
+            }
+        }
+
+        /// <summary>持仓监控窗体右侧图表面板是否收起。</summary>
+        [JsonPropertyName("holdingRightPanelCollapsed")]
+        public bool HoldingRightPanelCollapsed
+        {
+            get => _holdingRightPanelCollapsed;
+            set
+            {
+                if (_holdingRightPanelCollapsed != value)
+                {
+                    _holdingRightPanelCollapsed = value;
+                    if (!_isLoading) SaveToFile();
+                }
+            }
+        }
+
+        /// <summary>持仓监控窗体展开状态下的右侧面板宽度；收起后重新展开时依此恢复，保证收起/展开后右面板不变形。</summary>
+        [JsonPropertyName("holdingRightPanelWidth")]
+        public double HoldingRightPanelWidth
+        {
+            get => _holdingRightPanelWidth;
+            set
+            {
+                if (Math.Abs(_holdingRightPanelWidth - value) > 0.1)
+                {
+                    _holdingRightPanelWidth = value;
+                    if (!_isLoading) SaveToFile();
+                }
+            }
+        }
+
         /// <summary>
         /// 从JSON文件加载配置（如果存在）。
         /// </summary>
@@ -491,6 +619,38 @@ namespace GoldPriceWatch.Model
                 if (root.TryGetProperty("floatingOpacity", out prop))
                 {
                     FloatingOpacity = prop.GetDouble();
+                }
+                if (root.TryGetProperty("holdingWindowWidth", out prop))
+                {
+                    HoldingWindowWidth = prop.GetDouble();
+                }
+                if (root.TryGetProperty("holdingWindowHeight", out prop))
+                {
+                    HoldingWindowHeight = prop.GetDouble();
+                }
+                if (root.TryGetProperty("holdingWindowLeft", out prop))
+                {
+                    HoldingWindowLeft = prop.ValueKind == JsonValueKind.Null ? null : prop.GetDouble();
+                }
+                if (root.TryGetProperty("holdingWindowTop", out prop))
+                {
+                    HoldingWindowTop = prop.ValueKind == JsonValueKind.Null ? null : prop.GetDouble();
+                }
+                if (root.TryGetProperty("holdingWindowState", out prop))
+                {
+                    HoldingWindowState = prop.GetInt32();
+                }
+                if (root.TryGetProperty("holdingLeftPanelWidth", out prop))
+                {
+                    HoldingLeftPanelWidth = prop.GetDouble();
+                }
+                if (root.TryGetProperty("holdingRightPanelCollapsed", out prop))
+                {
+                    HoldingRightPanelCollapsed = prop.GetBoolean();
+                }
+                if (root.TryGetProperty("holdingRightPanelWidth", out prop))
+                {
+                    HoldingRightPanelWidth = prop.GetDouble();
                 }
             }
             catch (Exception ex)

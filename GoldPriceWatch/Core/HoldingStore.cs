@@ -11,6 +11,7 @@ namespace GoldPriceWatch.Core
     /// 持仓监控数据持久化：买卖流水、费率、提醒阈值。
     /// 存储于 %LocalAppData%\GoldPriceWatch\holding.json。
     /// 价格历史已迁至 SQLite（见 PriceHistoryDatabase），此处的 PriceHistory 仅用于旧数据迁移。
+    /// 窗口尺寸/位置等 UI 状态统一走 goldconfig.json（GoldInvestmentConfig）。
     /// </summary>
     public class HoldingStore
     {
@@ -45,9 +46,6 @@ namespace GoldPriceWatch.Core
 
         /// <summary>旧版保存在 holding.json 中的价格历史；迁移进数据库后清空，不再写入。</summary>
         public List<PricePoint> PriceHistory { get; set; } = new();
-
-        /// <summary>右侧统计/图表面板是否已收起（记住上次的显示状态）。</summary>
-        public bool RightPanelCollapsed { get; set; }
 
         /// <summary>
         /// 一次性迁移用的刷新间隔（秒）。仅当从旧版 GoldMonitor 导入时填充，
