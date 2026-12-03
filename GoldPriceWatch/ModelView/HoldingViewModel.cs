@@ -501,6 +501,10 @@ namespace GoldPriceWatch.ModelView
         [ObservableProperty]
         private decimal floatingProfit;
 
+        /// <summary>未预扣卖出手续费的浮动盈亏（市值 - 持仓成本），口径与支付宝的持仓收益一致。</summary>
+        [ObservableProperty]
+        private decimal floatingProfitBeforeFee;
+
         [ObservableProperty]
         private decimal floatingProfitPercent;
 
@@ -526,6 +530,7 @@ namespace GoldPriceWatch.ModelView
 
             MarketValue = CurrentPrice * RemainingWeight;
             FloatingProfit = MarketValue * (1 - FeeRate) - RemainingCost;
+            FloatingProfitBeforeFee = MarketValue - RemainingCost;
             FloatingProfitPercent = RemainingCost > 0 ? FloatingProfit / RemainingCost * 100m : 0m;
         }
 

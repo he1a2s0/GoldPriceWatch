@@ -660,6 +660,14 @@
                                    Foreground="{Binding FloatingProfit, Converter={StaticResource ProfitColor}}"/>
                     </StackPanel>
                 </Border>
+                <Border Style="{StaticResource StatCard}" MinWidth="190">
+                    <StackPanel>
+                        <TextBlock Text="浮动盈亏 · 未扣费 (元)" Style="{StaticResource StatLabel}"/>
+                        <TextBlock Text="{Binding FloatingProfitBeforeFee, StringFormat=F2}" Style="{StaticResource StatValue}"
+                                   Foreground="{Binding FloatingProfitBeforeFee, Converter={StaticResource ProfitColor}}"/>
+                        <TextBlock Text="不预扣卖出手续费，对齐支付宝" Style="{StaticResource StatLabel}" FontSize="11"/>
+                    </StackPanel>
+                </Border>
                 <Border Style="{StaticResource StatCard}">
                     <StackPanel>
                         <TextBlock Text="保本卖出价 (元/克)" Style="{StaticResource StatLabel}"/>

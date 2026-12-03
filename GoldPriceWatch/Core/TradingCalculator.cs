@@ -19,79 +19,53 @@ namespace GoldPriceWatch.Core
     }
 
     /// <summary>
-    /// 持仓成本与盈亏计算：FIFO（先进先出）算法，直接从买入流水累加剩余成本，
-    /// 避免"按重量比例分摊总成本"引入的舍入误差。
+    /// 持仓成本与盈亏计算：移动加权平均法，与支付宝积存金的成本均价口径一致。
+    /// 买入时累加成本并重算均价，卖出按当前均价结转成本且不改变均价。
     /// </summary>
     public static class TradingCalculator
     {
         /// <summary>
-        /// 用 FIFO 计算已实现盈亏与剩余持仓。
+        /// 用移动加权平均法计算已实现盈亏与剩余持仓。
         /// 优先读取 OrderRecord.Amount（持久化字段），Amount 为 null 时回退 Price * Weight。
         /// </summary>
         public static ProfitResult CalculateRealizedProfit(IEnumerable<OrderRecord> orders, decimal feeRate)
         {
-            var buys = orders.Where(o => o.Side == OrderSide.Buy)
-                             .OrderBy(o => o.Time)
-                             .Select(o => (Weight: o.Weight, Amount: o.GetAmount))
-                             .ToList();
-            var sells = orders.Where(o => o.Side == OrderSide.Sell)
-                              .OrderBy(o => o.Time)
-                              .Select(o => (Weight: o.Weight, Amount: o.GetAmount))
-                              .ToList();
-
-            var result = new ProfitResult
-            {
-                TotalBuyWeight = buys.Sum(b => b.Weight),
-                TotalCost = buys.Sum(b => b.Amount),
-                TotalSellWeight = sells.Sum(s => s.Weight),
-                GrossProceeds = sells.Sum(s => s.Amount),
-            };
-
-            // FIFO 消耗：队列头是最早买入，卖出按时间顺序依次吃掉
-            // 队列每条 = (剩余重量, 剩余成本, 原单价)；部分消耗时用 重量×单价 算成本，
-            // 避免 amount * (consumed/weight) 中除法产生循环小数导致的舍入误差
-            var queue = new Queue<(decimal Weight, decimal Cost, decimal UnitPrice)>();
-            foreach (var b in buys)
-            {
-                if (b.Weight > 0) queue.Enqueue((b.Weight, b.Amount, b.Amount / b.Weight));
-            }
-
+            var result = new ProfitResult();
+            decimal remainingWeight = 0m;
+            decimal remainingCost = 0m;
+            decimal avgCost = 0m;
             decimal costOfSoldGoods = 0m;
 
-            foreach (var s in sells)
+            // 按成交时间顺序处理买入与卖出
+            foreach (var order in orders.OrderBy(o => o.Time))
             {
-                decimal toConsume = s.Weight;
-                while (toConsume > 0 && queue.Count > 0)
+                var weight = order.Weight;
+                if (weight <= 0) continue;
+                var amount = order.GetAmount;
+
+                if (order.Side == OrderSide.Buy)
                 {
-                    var head = queue.Dequeue();
-                    if (head.Weight <= toConsume)
-                    {
-                        // 整条买入被吃掉
-                        costOfSoldGoods += head.Cost;
-                        toConsume -= head.Weight;
-                    }
-                    else
-                    {
-                        // 只吃一部分：用 重量 × 单价 算成本，完全消除除法舍入
-                        var consumedCost = toConsume * head.UnitPrice;
-                        costOfSoldGoods += consumedCost;
-                        queue.Enqueue((head.Weight - toConsume, head.Cost - consumedCost, head.UnitPrice));
-                        toConsume = 0;
-                    }
+                    result.TotalBuyWeight += weight;
+                    result.TotalCost += amount;
+                    remainingWeight += weight;
+                    remainingCost += amount;
+                    avgCost = remainingCost / remainingWeight;
                 }
-                // 若某笔卖出的重量超过了剩余买入（录入误差），多出来的部分按 0 成本处理
+                else
+                {
+                    result.TotalSellWeight += weight;
+                    result.GrossProceeds += amount;
+
+                    // 按当前均价结转成本；卖出量超过持仓（录入误差）时只结转已有部分
+                    var soldWeight = Math.Min(weight, remainingWeight);
+                    costOfSoldGoods += soldWeight * avgCost;
+                    remainingWeight -= soldWeight;
+                    remainingCost = remainingWeight * avgCost;
+                }
             }
 
-            // 剩余持仓 = 队列里所有未被吃掉的买入之和（精确，无比例分摊）
-            decimal remainingWeight = 0m, remainingCost = 0m;
-            foreach (var item in queue)
-            {
-                remainingWeight += item.Weight;
-                remainingCost += item.Cost;
-            }
             result.RemainingWeight = remainingWeight;
             result.RemainingCost = remainingCost;
-
             result.TotalFees = result.GrossProceeds * feeRate;
             result.NetProfit = result.GrossProceeds - result.TotalFees - costOfSoldGoods;
 
