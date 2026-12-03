@@ -59,6 +59,13 @@ namespace GoldPriceWatch.ModelView
             new() { Title = "3年", Value = ChartRange.Year3 }
         };
 
+        /// <summary>第三项输入的含义选项：按总价（元）或按克数（克）。</summary>
+        public IReadOnlyList<SelectedValue<bool>> AmountInputModes { get; } = new List<SelectedValue<bool>>
+        {
+            new() { Title = "总价 (元)", Value = true },
+            new() { Title = "克数 (克)", Value = false }
+        };
+
         /// <summary>走势图时间区间，切换后从数据库重新载入。</summary>
         [ObservableProperty]
         private ChartRange chartRange = ChartRange.Realtime;
@@ -124,31 +131,48 @@ namespace GoldPriceWatch.ModelView
         [NotifyCanExecuteChangedFor(nameof(AddOrderCommand))]
         private string newPrice = string.Empty;
 
+        /// <summary>第三项输入的含义：true=总价（元），false=克数（克）。单价始终必填。</summary>
+        [ObservableProperty]
+        private bool inputByAmount = true;
+
+        partial void OnInputByAmountChanged(bool value)
+        {
+            // 切换含义后清空旧值，避免把「元」误当成「克」
+            NewAmountOrWeight = string.Empty;
+            OnPropertyChanged(nameof(AmountInputLabel));
+        }
+
+        /// <summary>第三项输入框的标题，随输入方式切换。</summary>
+        public string AmountInputLabel => InputByAmount ? "总价 (元)" : "克数 (克)";
+
+        /// <summary>第三项输入：总价（元）或克数（克），由 InputByAmount 决定含义。</summary>
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(AddOrderCommand))]
-        private string newAmount = string.Empty;
+        private string newAmountOrWeight = string.Empty;
 
         private bool CanAddOrder() =>
             decimal.TryParse(NewPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out var p) && p > 0 &&
-            decimal.TryParse(NewAmount, NumberStyles.Any, CultureInfo.InvariantCulture, out var a) && a > 0;
+            decimal.TryParse(NewAmountOrWeight, NumberStyles.Any, CultureInfo.InvariantCulture, out var a) && a > 0;
 
         [RelayCommand(CanExecute = nameof(CanAddOrder))]
         private void AddOrder()
         {
             var price = decimal.Parse(NewPrice, CultureInfo.InvariantCulture);
-            var amount = decimal.Parse(NewAmount, CultureInfo.InvariantCulture);
+            var input = decimal.Parse(NewAmountOrWeight, CultureInfo.InvariantCulture);
+            // 按总价输入时反推克重；按克数输入时反推金额，保证两项都有值
+            var amount = InputByAmount ? input : input * price;
+            var weight = InputByAmount ? input / price : input;
             var order = new OrderRecord
             {
                 Side = NewIsBuy ? OrderSide.Buy : OrderSide.Sell,
                 Price = price,
-                // 克重由总价 / 单价反推，保持金额精度
-                Weight = price > 0 ? amount / price : 0m,
+                Weight = weight,
                 Amount = amount,
                 Time = DateTime.Now
             };
             Orders.Add(order);
             NewPrice = string.Empty;
-            NewAmount = string.Empty;
+            NewAmountOrWeight = string.Empty;
             Persist();
             Recalculate();
             _store.NotifyOrdersChanged();

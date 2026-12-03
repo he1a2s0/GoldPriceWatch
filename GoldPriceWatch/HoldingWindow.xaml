@@ -161,7 +161,12 @@
                                 <TextBlock Text="方向" Foreground="#FF8A8A95" VerticalAlignment="Center" Margin="0,0,0,4"/>
                                 <!-- 11 = TextBox 外距 4 + 边框 1 + 内距 6，保证文字左边缘与输入框文字对齐 -->
                                 <TextBlock Grid.Column="1" Text="价格 (元/克)" Foreground="#FF8A8A95" Margin="11,0,0,4" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="总价 (元)" Foreground="#FF8A8A95" Margin="11,0,0,4" VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="2" Style="{StaticResource InputComboStyle}" Margin="4,0,4,4"
+                                          Height="24" FontSize="12"
+                                          ItemsSource="{Binding AmountInputModes}"
+                                          DisplayMemberPath="Title" SelectedValuePath="Value"
+                                          SelectedValue="{Binding InputByAmount, UpdateSourceTrigger=PropertyChanged}"
+                                          ToolTip="选择按总价输入还是按克数输入"/>
                                 <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <RadioButton Content="买入" IsChecked="{Binding NewIsBuy}" Foreground="#FFE84C4C" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <RadioButton Content="卖出" Foreground="#FF2EB86E" VerticalAlignment="Center"/>
@@ -170,8 +175,8 @@
                                          ToolTip="价格 (元/克)"
                                          Text="{Binding NewPrice, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"/>
                                 <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource InputStyle}" Margin="4,0"
-                                         ToolTip="总价 (元)"
-                                         Text="{Binding NewAmount, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"/>
+                                         ToolTip="{Binding AmountInputLabel}"
+                                         Text="{Binding NewAmountOrWeight, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"/>
                                 <Button Grid.Row="1" Grid.Column="3" Style="{StaticResource GoldButton}" Content="添加"
                                         Command="{Binding AddOrderCommand}"/>
                             </Grid>
